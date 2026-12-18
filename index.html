@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f6f0">
+    <meta name="description" content="A focused, Kerala-first study companion for Kerala PSC police and uniformed services exams.">
+    <title>Vellam — Kerala PSC study companion</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar">
+        <a class="brand" href="#" data-view="dashboard" aria-label="Vellam home">
+          <span class="brand-mark">V</span>
+          <span>vellam<span class="brand-period">.</span><small>PSC STUDY COMPANION</small></span>
+        </a>
+        <div class="sidebar-label">YOUR DESK</div>
+        <nav class="nav-list" aria-label="Main navigation">
+          <button class="nav-link active" data-view="dashboard"><span class="nav-icon">⌂</span>Overview</button>
+          <button class="nav-link" data-view="path"><span class="nav-icon">▤</span>Study path<span class="nav-count" id="nav-progress">0/8</span></button>
+          <button class="nav-link" data-view="practice"><span class="nav-icon">◷</span>Daily practice</button>
+          <button class="nav-link" data-view="current"><span class="nav-icon">◉</span>Current affairs</button>
+          <button class="nav-link" data-view="notes"><span class="nav-icon">▧</span>My notebook</button>
+          <button class="nav-link" data-view="fitness"><span class="nav-icon">↗</span>Physical prep</button>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="streak-card">
+            <div class="streak-icon">✳</div>
+            <div><strong id="sidebar-streak">0 day streak</strong><span>Small steps, every day.</span></div>
+          </div>
+          <div class="profile">
+            <div class="avatar">S</div>
+            <div class="profile-copy"><strong>Your study desk</strong><span>Kerala · Beginner</span></div>
+            <span class="profile-menu">•••</span>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main-area">
+        <header class="topbar">
+          <button class="mobile-menu" id="mobile-menu" aria-label="Toggle navigation">☰</button>
+          <div class="breadcrumb">Your preparation <span>/</span> <strong id="breadcrumb-current">Overview</strong></div>
+          <div class="topbar-right">
+            <span class="today-label" id="today-label"></span>
+            <button class="icon-button" id="reminder-shortcut" title="Set a daily reminder" aria-label="Set a daily reminder">♧</button>
+          </div>
+        </header>
+        <div id="view-root" class="view-root" aria-live="polite"></div>
+        <footer class="footer-note">Made for steady preparation <span>·</span> Always follow the latest official Kerala PSC notification for your post.</footer>
+      </main>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <dialog class="modal" id="reminder-modal">
+      <form method="dialog" id="reminder-form">
+        <div class="modal-heading"><div><span class="eyebrow">YOUR DAILY RHYTHM</span><h2>Make room to practise.</h2></div><button class="icon-button close-button" value="cancel" aria-label="Close">×</button></div>
+        <p>Choose a time for your daily study nudge. Notifications work while this app is open in a supported browser.</p>
+        <label class="field-label" for="reminder-time">Reminder time</label>
+        <input id="reminder-time" type="time" value="19:00">
+        <div class="modal-actions"><button class="button button-quiet" value="cancel">Not now</button><button class="button button-dark" id="save-reminder" value="default">Save reminder</button></div>
+        <div class="reminder-state" id="reminder-state"></div>
+      </form>
+    </dialog>
+  </body>
+</html>
