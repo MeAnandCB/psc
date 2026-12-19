@@ -1,7 +1,7 @@
 // Network first, so updates appear at once; the saved copy is used when the server or internet is down.
-const CACHE = 'psc-study-v2';
+const CACHE = 'psc-study-v3';
 const SHELL = [
-  './', 'index.html', 'styles.css', 'icon.svg', 'manifest.webmanifest',
+  './', 'index.html', 'styles.css', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest',
   'js/app.js', 'js/store.js', 'js/quiz.js', 'js/generators.js', 'js/render.js', 'js/reminders.js', 'js/i18n.js',
   ...['index', 'p58-2026', 'p88-2025', 'p78-2024'].map(name => `js/data/pyq/${name}.js`),
   ...['index', 'exam', 'current', 'maths-1', 'maths-2', 'maths-3', 'reason-1', 'reason-2', 'kerala-geo', 'kerala-history', 'kerala-admin',

@@ -352,3 +352,21 @@ test('every file saved for offline use exists', async () => {
   assert.ok(shell.length > 40);
   for (const file of shell) await access(new URL(`../public/${file === './' ? 'index.html' : file}`, import.meta.url));
 });
+
+test('the published version serves the app folder and answers the same API', async () => {
+  const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.equal(config.outputDirectory, 'public');
+  const { indiaDate } = await import('../server.mjs');
+  assert.equal(indiaDate(new Date('2026-12-30T19:00:00Z')), '2026-12-31');
+  const { createServer } = await import('node:http');
+  for (const name of ['news', 'notifications']) {
+    const { default: handler } = await import(`../api/${name}.js`);
+    const server = createServer(handler);
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    // A bad category and a bad method are refused before any outside page is read.
+    const base = `http://127.0.0.1:${server.address().port}/api/${name}`;
+    const res = name === 'news' ? await fetch(`${base}?cat=nothing`) : await fetch(base, { method: 'POST' });
+    assert.equal(res.status, name === 'news' ? 400 : 405);
+    server.close();
+  }
+});

@@ -38,6 +38,11 @@ const niceDate = iso => new Date(`${iso}T00:00:00`).toLocaleDateString(t('en-IN'
 const daysLeft = iso => store.daysBetween(store.today(), iso);
 const link = (href, label, cls = 'btn') => `<a class="${cls}" href="${href}">${label}</a>`;
 const button = (action, label, cls = 'btn', data = '') => `<button type="button" class="${cls}" data-action="${action}" ${data}>${label}</button>`;
+/** A tappable list row; without a link it is shown as locked. */
+const item = (href, icon, title, sub) => {
+  const inner = `<span class="ico">${icon}</span><span class="grow"><strong>${title}</strong><small>${sub}</small></span>`;
+  return href ? `<a class="item" href="${href}">${inner}</a>` : `<div class="item locked">${inner}</div>`;
+};
 const locked = text => `<div class="card center"><p class="big">🔒</p><p>${text}</p>${link('#/study', t('Go to study path', 'പഠനവഴിയിലേക്ക്'))}</div>`;
 const bar = (value, max) => `<progress value="${value}" max="${max}"></progress>`;
 const external = (href, label) => `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
@@ -71,37 +76,63 @@ function nextStep() {
   return { href: `#/lesson/${section.id}/${lesson}`, label: t(`Lesson: ${section.lessons[lesson].title}`, `പാഠം: ${lessonOf(section, lesson).title}`), section };
 }
 
+/** The last seven days, marked by what was studied on each. */
+function weekStrip(date) {
+  return `<div class="week">${Array.from({ length: 7 }, (_, i) => {
+    const iso = store.addDays(date, i - 6);
+    const day = state.days[iso] ?? {};
+    const level = day.daily ? 'full' : day.lesson || day.news || day.workout ? 'part' : '';
+    const d = new Date(`${iso}T00:00:00`);
+    return `<span class="${level} ${iso === date ? 'today' : ''}"><small>${d.toLocaleDateString(t('en-IN', 'ml-IN'), { weekday: 'narrow' })}</small><b>${level === 'full' ? '✓' : d.getDate()}</b></span>`;
+  }).join('')}</div>`;
+}
+
 function homeView() {
   const date = store.today();
   const day = state.days[date] ?? {};
   const next = nextStep();
   const done = store.passedCount(state, SECTIONS);
   const due = store.dueIds(state).length;
+  const streak = store.streak(state);
   const tasks = [
-    [day.lesson, next.href, t('Study', 'പഠനം'), next.label],
-    [day.daily, '#/daily', t('Daily practice', 'ദിവസ പരിശീലനം'), day.daily ? t(`Scored ${day.daily.score}/${day.daily.total}`, `സ്കോർ ${day.daily.score}/${day.daily.total}`) : t('20 questions: revision, current affairs, maths, previous papers', '20 ചോദ്യങ്ങൾ: റിവിഷൻ, ആനുകാലികം, ഗണിതം, മുൻ ചോദ്യങ്ങൾ')],
-    [day.news, '#/news', t('News', 'വാർത്ത'), t('Read today’s headlines and note exam facts', 'ഇന്നത്തെ വാർത്ത വായിച്ച് പരീക്ഷയ്ക്ക് വേണ്ടത് കുറിച്ചെടുക്കുക')],
-    [day.workout, '#/fitness', t('Workout', 'വ്യായാമം'), t('Physical test training', 'കായികക്ഷമതാ പരീക്ഷയ്ക്കുള്ള പരിശീലനം')],
+    [day.lesson, next.href, '📖', t('Study', 'പഠനം'), next.label],
+    [day.daily, '#/daily', '✏️', t('Daily practice', 'ദിവസ പരിശീലനം'), day.daily ? t(`Scored ${day.daily.score}/${day.daily.total}`, `സ്കോർ ${day.daily.score}/${day.daily.total}`) : t('20 questions: revision, current affairs, maths, previous papers', '20 ചോദ്യങ്ങൾ: റിവിഷൻ, ആനുകാലികം, ഗണിതം, മുൻ ചോദ്യങ്ങൾ')],
+    [day.news, '#/news', '📰', t('News', 'വാർത്ത'), t('Read today’s headlines and note exam facts', 'ഇന്നത്തെ വാർത്ത വായിച്ച് പരീക്ഷയ്ക്ക് വേണ്ടത് കുറിച്ചെടുക്കുക')],
+    [day.workout, '#/fitness', '🏃', t('Workout', 'വ്യായാമം'), t('Physical test training', 'കായികക്ഷമതാ പരീക്ഷയ്ക്കുള്ള പരിശീലനം')],
   ];
+  const finished = tasks.filter(([ok]) => ok).length;
+  const left = tasks.length - finished;
+  const todo = tasks.find(([ok]) => !ok);
   const posts = openPosts().filter(p => !p.community);
   const fresh = newPosts();
+  const tile = (href, icon, label, count = 0) => `<a class="tile" href="${href}"><span class="ico">${icon}</span><span>${label}</span>${count ? `<span class="badge">${count}</span>` : ''}</a>`;
   return `
-    <header><h1>${t('Today', 'ഇന്ന്')}</h1><p class="muted">${esc(niceDate(date))} · 🔥 ${t(`${store.streak(state)} day streak`, `തുടർച്ചയായി ${store.streak(state)} ദിവസം`)}</p></header>
+    <header><h1 class="sr-only">${t('Today', 'ഇന്ന്')}</h1></header>
+    <section class="hero">
+      <div class="ring" style="--p:${(finished / tasks.length) * 100}"><b>${finished}/${tasks.length}</b></div>
+      <div class="grow"><p>${esc(niceDate(date))}</p><p class="hero-line">${left ? t(`${left} task${left === 1 ? '' : 's'} left today`, `ഇന്ന് ഇനി ${left} ജോലി ബാക്കി`) : t('All done for today 🎉', 'ഇന്നത്തെ എല്ലാം തീർത്തു 🎉')}</p></div>
+      ${todo ? link(todo[1], `▶ ${t('Continue', 'തുടരുക')}: ${todo[3]}`) : link('#/practice', t('Practise more', 'കൂടുതൽ പരിശീലിക്കുക'))}
+    </section>
+    <div class="card">
+      <h2>${t('Today’s tasks', 'ഇന്നത്തെ ജോലികൾ')}</h2>
+      ${tasks.map(([ok, href, icon, title, sub]) => `<a class="task ${ok ? 'done' : ''}" href="${href}"><span class="ico">${icon}</span><span class="grow"><strong>${title}</strong><small>${esc(sub)}</small></span><span class="tick">${ok ? '✓' : ''}</span></a>`).join('')}
+    </div>
     ${fresh.length ? `<a class="card alert" href="#/notifications"><strong>${t('New on the PSC site:', 'PSC സൈറ്റിൽ പുതിയത്:')}</strong> ${fresh.map(p => esc(p.title)).join(', ')}</a>` : ''}
     ${posts.map(p => `<a class="card alert" href="#/notifications">
       <strong>${esc(postText(p).title)}</strong> (Cat. ${esc(p.cat)})<br>
       ${state.applied[p.cat] ? `✅ ${t('Marked as applied', 'അപേക്ഷിച്ചതായി രേഖപ്പെടുത്തി')}` : t(`Last date ${niceDate(p.lastDate)} · <strong>${daysLeft(p.lastDate)} days left</strong>`, `അവസാന തീയതി ${niceDate(p.lastDate)} · <strong>ഇനി ${daysLeft(p.lastDate)} ദിവസം</strong>`)}</a>`).join('')}
+    <div class="card"><p><strong>🔥 ${t(`${streak} day streak`, `തുടർച്ചയായി ${streak} ദിവസം`)}</strong><small>${t('A day counts when you finish daily practice.', 'ദിവസ പരിശീലനം തീർത്താൽ ആ ദിവസം കണക്കാക്കും.')}</small></p>${weekStrip(date)}</div>
     ${state.profile.examDate && state.profile.examDate >= date ? `<div class="card">${t(`<strong>${daysLeft(state.profile.examDate)} days</strong> to your target exam date.`, `നിങ്ങളുടെ ലക്ഷ്യ പരീക്ഷയ്ക്ക് ഇനി <strong>${daysLeft(state.profile.examDate)} ദിവസം</strong>.`)}</div>` : ''}
-    <div class="card">
-      <h2>${t('Today’s tasks', 'ഇന്നത്തെ ജോലികൾ')}</h2>
-      ${tasks.map(([ok, href, title, sub]) => `<a class="task ${ok ? 'done' : ''}" href="${href}"><span class="tick">${ok ? '✓' : ''}</span><span><strong>${title}</strong><small>${esc(sub)}</small></span></a>`).join('')}
+    <div class="tiles">
+      ${tile('#/papers', '📝', t('Previous papers', 'മുൻ ചോദ്യപേപ്പറുകൾ'))}
+      ${tile('#/revision', '🔁', t('Revision', 'റിവിഷൻ'), due)}
+      ${tile('#/current', '🗞', t('Current affairs', 'ആനുകാലികം'))}
+      ${tile('#/notifications', '📢', t('Notifications', 'വിജ്ഞാപനങ്ങൾ'))}
     </div>
     <div class="card">
       <h2>${t('Progress', 'പുരോഗതി')}</h2>${bar(done, SECTIONS.length)}
       <p>${t(`${done} of ${SECTIONS.length} sections passed · ${due} item${due === 1 ? '' : 's'} due for revision`, `${SECTIONS.length}-ൽ ${done} ഭാഗങ്ങൾ വിജയിച്ചു · റിവിഷന് ${due} എണ്ണം`)}</p>
-      ${due ? link('#/revision', t('Revise now', 'ഇപ്പോൾ ആവർത്തിക്കുക')) : ''}
     </div>
-    <a class="card" href="#/papers"><strong>📝 ${t('Previous question papers', 'മുൻ ചോദ്യപേപ്പറുകൾ')}</strong><br><span class="muted">${t('Police Constable 2024, 2025, 2026 with PSC final answers', 'പോലീസ് കോൺസ്റ്റബിൾ 2024, 2025, 2026 – PSC അന്തിമ ഉത്തരങ്ങൾ സഹിതം')}</span></a>
     ${state.reminders.enabled ? '' : `<div class="card"><p>${t('Turn on daily study and workout reminders.', 'ദിവസവും പഠിക്കാനും വ്യായാമത്തിനും ഓർമ്മപ്പെടുത്തൽ ഓണാക്കുക.')}</p>${link('#/settings', t('Set reminders', 'ഓർമ്മപ്പെടുത്തൽ വെക്കുക'))}</div>`}`;
 }
 
@@ -128,7 +159,7 @@ function sectionView(id) {
   if (!unlocked(sectionIndex(id))) return locked(t('This section is locked. Pass the section before it first.', 'ഈ ഭാഗം പൂട്ടിയിരിക്കുന്നു. ആദ്യം ഇതിന് മുമ്പുള്ള ഭാഗം വിജയിക്കുക.'));
   const record = state.sections[id] ?? {};
   const previous = previousItems(SECTIONS, [id]).length;
-  return `<header>${link('#/study', `← ${t('Study path', 'പഠനവഴി')}`, 'back')}<h1>${esc(titleOf(section))}</h1><p class="muted">${esc(otherTitle(section))}</p></header>
+  return `<header><h1>${esc(titleOf(section))}</h1><p class="muted">${esc(otherTitle(section))}</p></header>
     <div class="card">${section.lessons.map((_, i) => {
       const can = store.canReadLesson(state, section, i);
       const read = store.readLessons(state, section).includes(i);
@@ -148,9 +179,9 @@ function lessonView(id, n) {
   if (!unlocked(sectionIndex(id)) || !store.canReadLesson(state, section, i)) return locked(t('Finish the earlier lessons first.', 'ആദ്യം മുമ്പത്തെ പാഠങ്ങൾ തീർക്കുക.'));
   const lesson = lessonOf(section, i);
   const last = i === section.lessons.length - 1;
-  return `<header>${link(`#/section/${id}`, `← ${esc(titleOf(section))}`, 'back')}<h1>${esc(lesson.title)}</h1><p class="muted">${t(`Lesson ${i + 1} of ${section.lessons.length}`, `പാഠം ${i + 1} / ${section.lessons.length}`)}</p></header>
+  return `<header><h1>${esc(lesson.title)}</h1><p class="muted">${esc(titleOf(section))} · ${t(`Lesson ${i + 1} of ${section.lessons.length}`, `പാഠം ${i + 1} / ${section.lessons.length}`)}</p></header>
     <article class="card lesson">${renderMarkup(lesson.body)}</article>
-    ${button('mark-read', last ? t('I have studied this → go to the test', 'ഇത് പഠിച്ചു → പരീക്ഷയിലേക്ക്') : t('I have studied this → next lesson', 'ഇത് പഠിച്ചു → അടുത്ത പാഠം'), 'btn primary wide', `data-id="${id}" data-lesson="${i}"`)}`;
+    <div class="actions">${button('mark-read', last ? t('I have studied this → go to the test', 'ഇത് പഠിച്ചു → പരീക്ഷയിലേക്ക്') : t('I have studied this → next lesson', 'ഇത് പഠിച്ചു → അടുത്ത പാഠം'), 'btn primary wide', `data-id="${id}" data-lesson="${i}"`)}</div>`;
 }
 
 /* ---------- Quiz engine ---------- */
@@ -182,8 +213,8 @@ function quizView(s) {
   const revealed = s.instant && chosen !== undefined;
   const last = s.pos === s.items.length - 1;
   const source = item.paper ? ` · ${t('paper', 'പേപ്പർ')} ${item.paper.replace('-', '/')}, ${t('Q.', 'ചോ.')} ${item.number}` : '';
-  return `<header><h1>${esc(s.title())}</h1><p class="muted">${t(`Question ${s.pos + 1} of ${s.items.length}`, `ചോദ്യം ${s.pos + 1} / ${s.items.length}`)}${source}${s.deadline ? ` · ⏱ <span id="timer" data-key="${s.key}">${clockLeft(s)}</span>` : ''}</p></header>
-    ${bar(s.pos + 1, s.items.length)}
+  return `<div class="quizhead"><header><h1>${esc(s.title())}</h1><p class="muted">${t(`Question ${s.pos + 1} of ${s.items.length}`, `ചോദ്യം ${s.pos + 1} / ${s.items.length}`)}${source}${s.deadline ? ` · ⏱ <span id="timer" data-key="${s.key}">${clockLeft(s)}</span>` : ''}</p></header>
+    ${bar(s.pos + 1, s.items.length)}</div>
     <div class="card">
       ${item.old ? `<p class="note">⚠ ${oldLawNote()}</p>` : ''}
       <p class="question">${esc(item.q)}</p>
@@ -196,14 +227,14 @@ function quizView(s) {
       }).join('')}</div>
       ${revealed ? `<p class="tip"><strong>${chosen === item.answer ? t('Correct.', 'ശരി.') : t('Not correct.', 'തെറ്റ്.')}</strong> ${esc(item.explain)}</p>` : ''}
     </div>
-    <div class="row">
+    ${s.deadline || s.items.length > 30 ? `<div class="card"><div class="palette">${paletteButtons(s)}</div>
+      ${button('submit', s.deadline ? t('Submit paper', 'പേപ്പർ സമർപ്പിക്കുക') : t('Finish now', 'ഇവിടെ നിർത്തുക'), 'btn wide', `data-key="${s.key}"`)}</div>` : ''}
+    <div class="row actions">
       ${s.pos > 0 ? button('move', t('← Previous', '← മുമ്പത്തേത്'), 'btn', `data-key="${s.key}" data-to="${s.pos - 1}"`) : '<span></span>'}
       ${s.deadline && chosen !== undefined ? button('clear', t('Clear answer', 'ഉത്തരം മായ്ക്കുക'), 'btn', `data-key="${s.key}"`) : ''}
       ${!last ? button('move', !s.deadline && chosen === undefined ? t('Skip →', 'ഒഴിവാക്കുക →') : t('Next →', 'അടുത്തത് →'), 'btn primary', `data-key="${s.key}" data-to="${s.pos + 1}"`)
         : button('submit', t('Finish', 'തീർക്കുക'), 'btn primary', `data-key="${s.key}"`)}
-    </div>
-    ${s.deadline || s.items.length > 30 ? `<div class="card"><div class="palette">${paletteButtons(s)}</div>
-      ${button('submit', s.deadline ? t('Submit paper', 'പേപ്പർ സമർപ്പിക്കുക') : t('Finish now', 'ഇവിടെ നിർത്തുക'), 'btn wide', `data-key="${s.key}"`)}</div>` : ''}`;
+    </div>`;
 }
 
 function resultView(s) {
@@ -233,7 +264,7 @@ function finish(s) {
   s.onFinish?.(result);
   save();
   render();
-  window.scrollTo(0, 0);
+  view.scrollTop = 0;
 }
 
 const clockLeft = s => {
@@ -302,7 +333,7 @@ function examView(id) {
   const s = sessions.get(`exam-${id}`);
   if (s) return quizView(s);
   const usable = paperItems(paper, SECTIONS).length;
-  return `<header>${link('#/papers', `← ${t('All papers', 'എല്ലാ പേപ്പറുകളും')}`, 'back')}<h1>${t('Paper', 'ചോദ്യപേപ്പർ')} ${esc(paper.code)}</h1></header>
+  return `<header><h1>${t('Paper', 'ചോദ്യപേപ്പർ')} ${esc(paper.code)}</h1></header>
     <div class="card"><p>${t(`${usable} questions · ${exam.MOCK.minutes} minutes · +1 correct, −1/3 wrong.`, `${usable} ചോദ്യങ്ങൾ · ${exam.MOCK.minutes} മിനിറ്റ് · ശരിയുത്തരം +1, തെറ്റിന് −1/3.`)}</p>
       <p class="muted">${t('Do not reload the page during the test.', 'പരീക്ഷയ്ക്കിടെ പേജ് റീലോഡ് ചെയ്യരുത്.')}</p>
       ${button('start-exam', t('Start now', 'ഇപ്പോൾ തുടങ്ങുക'), 'btn primary wide', `data-id="${id}"`)}</div>`;
@@ -325,15 +356,18 @@ function topicView(id) {
 function practiceView() {
   const passed = store.passedCount(state, SECTIONS);
   const drills = unlockedGenerators(state, SECTIONS);
+  const due = store.dueIds(state).length;
+  const mockOpen = passed >= MOCK_UNLOCK_AFTER;
   return `<header><h1>${t('Practice', 'പരിശീലനം')}</h1></header>
-    <div class="card"><h2>${t('Daily practice', 'ദിവസ പരിശീലനം')}</h2><p>${t('20 mixed questions. Do it every day.', 'പലവിഷയങ്ങളിൽ നിന്ന് 20 ചോദ്യങ്ങൾ. എല്ലാ ദിവസവും ചെയ്യുക.')}</p>${link('#/daily', t('Start', 'തുടങ്ങുക'), 'btn primary')}</div>
-    <div class="card"><h2>${t('Previous question papers', 'മുൻ ചോദ്യപേപ്പറുകൾ')}</h2><p>${t('Real police constable papers from 2024, 2025 and 2026.', '2024, 2025, 2026 വർഷങ്ങളിലെ യഥാർത്ഥ പോലീസ് കോൺസ്റ്റബിൾ ചോദ്യപേപ്പറുകൾ.')}</p>${link('#/papers', t('Open papers', 'പേപ്പറുകൾ തുറക്കുക'), 'btn primary')}</div>
-    <div class="card"><h2>${t('Revision', 'റിവിഷൻ')}</h2><p>${t(`${store.dueIds(state).length} due today. Questions you got wrong and your saved cards.`, `ഇന്ന് ${store.dueIds(state).length} എണ്ണം. തെറ്റിയ ചോദ്യങ്ങളും നിങ്ങൾ സേവ് ചെയ്ത കാർഡുകളും.`)}</p>${link('#/revision', t('Revise', 'ആവർത്തിക്കുക'))}</div>
-    <div class="card"><h2>${t('Current affairs', 'ആനുകാലികം')}</h2><p>${t(`Verified notes and ${currentQuestions.length} questions.`, `പരിശോധിച്ച കുറിപ്പുകളും ${currentQuestions.length} ചോദ്യങ്ങളും.`)}</p>${link('#/current', t('Open', 'തുറക്കുക'))}</div>
+    <section class="hero"><div class="grow"><p class="hero-line">${t('Daily practice', 'ദിവസ പരിശീലനം')}</p><p>${t('20 mixed questions. Do it every day.', 'പലവിഷയങ്ങളിൽ നിന്ന് 20 ചോദ്യങ്ങൾ. എല്ലാ ദിവസവും ചെയ്യുക.')}</p></div>${link('#/daily', `▶ ${t('Start', 'തുടങ്ങുക')}`)}</section>
+    <div class="list">
+      ${item('#/papers', '📝', t('Previous question papers', 'മുൻ ചോദ്യപേപ്പറുകൾ'), t('Real police constable papers from 2024, 2025 and 2026.', '2024, 2025, 2026 വർഷങ്ങളിലെ യഥാർത്ഥ പോലീസ് കോൺസ്റ്റബിൾ ചോദ്യപേപ്പറുകൾ.'))}
+      ${item('#/revision', '🔁', t('Revision', 'റിവിഷൻ'), t(`${due} due today. Questions you got wrong and your saved cards.`, `ഇന്ന് ${due} എണ്ണം. തെറ്റിയ ചോദ്യങ്ങളും നിങ്ങൾ സേവ് ചെയ്ത കാർഡുകളും.`))}
+      ${item('#/current', '🗞', t('Current affairs', 'ആനുകാലികം'), t(`Verified notes and ${currentQuestions.length} questions.`, `പരിശോധിച്ച കുറിപ്പുകളും ${currentQuestions.length} ചോദ്യങ്ങളും.`))}
+      ${item(mockOpen ? '#/mock' : '', mockOpen ? '⏱' : '🔒', t('Full mock test', 'സമ്പൂർണ്ണ മോക്ക് ടെസ്റ്റ്'), mockOpen ? t(`${exam.MOCK.questions} questions in the official marks pattern, ${exam.MOCK.minutes} minutes, −1/3 for a wrong answer.`, `ഔദ്യോഗിക മാർക്ക് ക്രമത്തിൽ ${exam.MOCK.questions} ചോദ്യങ്ങൾ, ${exam.MOCK.minutes} മിനിറ്റ്, തെറ്റിന് −1/3.`) : t(`Opens after Stage 1 (${passed}/${MOCK_UNLOCK_AFTER} sections passed).`, `ഘട്ടം 1 കഴിഞ്ഞാൽ തുറക്കും (${MOCK_UNLOCK_AFTER}-ൽ ${passed} ഭാഗം വിജയിച്ചു).`))}
+    </div>
     <div class="card"><h2>${t('Unlimited maths and reasoning', 'ഗണിതം, റീസണിങ്: എത്രയും ചോദ്യങ്ങൾ')}</h2><p>${t('New numbers every time. More types open as you pass sections.', 'ഓരോ തവണയും പുതിയ സംഖ്യകൾ. ഭാഗങ്ങൾ വിജയിക്കുമ്പോൾ കൂടുതൽ തരങ്ങൾ തുറക്കും.')}</p>
-      <div class="chips">${GENERATORS.map(g => (drills.includes(g) ? link(`#/drill/${g.id}`, t(g.label, g.ml), 'chip') : `<span class="chip locked">🔒 ${t(g.label, g.ml)}</span>`)).join('')}</div></div>
-    <div class="card"><h2>${t('Full mock test', 'സമ്പൂർണ്ണ മോക്ക് ടെസ്റ്റ്')}</h2><p>${t(`${exam.MOCK.questions} questions in the official marks pattern, ${exam.MOCK.minutes} minutes, −1/3 for a wrong answer.`, `ഔദ്യോഗിക മാർക്ക് ക്രമത്തിൽ ${exam.MOCK.questions} ചോദ്യങ്ങൾ, ${exam.MOCK.minutes} മിനിറ്റ്, തെറ്റിന് −1/3.`)}</p>
-      ${passed >= MOCK_UNLOCK_AFTER ? link('#/mock', t('Open mock test', 'മോക്ക് ടെസ്റ്റ് തുറക്കുക'), 'btn primary') : `<p class="muted">🔒 ${t(`Opens after Stage 1 (${passed}/${MOCK_UNLOCK_AFTER} sections passed).`, `ഘട്ടം 1 കഴിഞ്ഞാൽ തുറക്കും (${MOCK_UNLOCK_AFTER}-ൽ ${passed} ഭാഗം വിജയിച്ചു).`)}</p>`}</div>`;
+      <div class="chips">${GENERATORS.map(g => (drills.includes(g) ? link(`#/drill/${g.id}`, t(g.label, g.ml), 'chip') : `<span class="chip locked">🔒 ${t(g.label, g.ml)}</span>`)).join('')}</div></div>`;
 }
 
 function dailyView() {
@@ -598,13 +632,13 @@ function guideView() {
 }
 
 function moreView() {
-  return `<header><h1>${t('More', 'കൂടുതൽ')}</h1></header>${[
-    ['#/papers', `📝 ${t('Previous question papers', 'മുൻ ചോദ്യപേപ്പറുകൾ')}`, t('2024 to 2026 police constable papers', '2024 മുതൽ 2026 വരെയുള്ള പോലീസ് കോൺസ്റ്റബിൾ പേപ്പറുകൾ')],
-    ['#/notifications', `📢 ${t('Notifications', 'വിജ്ഞാപനങ്ങൾ')}`, t('Police and uniformed-force openings', 'പോലീസ്, യൂണിഫോം സേനാ ഒഴിവുകൾ')],
-    ['#/current', `🗞 ${t('Current affairs', 'ആനുകാലികം')}`, t('Verified notes and quiz', 'പരിശോധിച്ച കുറിപ്പുകളും ക്വിസും')],
-    ['#/guide', `🎯 ${t('Exam guide', 'പരീക്ഷാ വഴികാട്ടി')}`, t('Pattern, syllabus and strategy', 'പരീക്ഷാ രീതി, സിലബസ്, തയ്യാറെടുപ്പ്')],
-    ['#/settings', `⚙️ ${t('Settings', 'സെറ്റിങ്സ്')}`, t('Language, profile, reminders and backup', 'ഭാഷ, വിവരങ്ങൾ, ഓർമ്മപ്പെടുത്തൽ, ബാക്കപ്പ്')],
-  ].map(([href, title, sub]) => `<a class="card" href="${href}"><strong>${title}</strong><br><span class="muted">${sub}</span></a>`).join('')}`;
+  return `<header><h1>${t('More', 'കൂടുതൽ')}</h1></header><div class="list">${[
+    ['#/papers', '📝', t('Previous question papers', 'മുൻ ചോദ്യപേപ്പറുകൾ'), t('2024 to 2026 police constable papers', '2024 മുതൽ 2026 വരെയുള്ള പോലീസ് കോൺസ്റ്റബിൾ പേപ്പറുകൾ')],
+    ['#/notifications', '📢', t('Notifications', 'വിജ്ഞാപനങ്ങൾ'), t('Police and uniformed-force openings', 'പോലീസ്, യൂണിഫോം സേനാ ഒഴിവുകൾ')],
+    ['#/current', '🗞', t('Current affairs', 'ആനുകാലികം'), t('Verified notes and quiz', 'പരിശോധിച്ച കുറിപ്പുകളും ക്വിസും')],
+    ['#/guide', '🎯', t('Exam guide', 'പരീക്ഷാ വഴികാട്ടി'), t('Pattern, syllabus and strategy', 'പരീക്ഷാ രീതി, സിലബസ്, തയ്യാറെടുപ്പ്')],
+    ['#/settings', '⚙️', t('Settings', 'സെറ്റിങ്സ്'), t('Language, profile, reminders and backup', 'ഭാഷ, വിവരങ്ങൾ, ഓർമ്മപ്പെടുത്തൽ, ബാക്കപ്പ്')],
+  ].map(row => item(...row)).join('')}</div>`;
 }
 
 function settingsView() {
@@ -653,12 +687,46 @@ function route() {
   return { name: Object.hasOwn(ROUTES, name) ? name : 'home', args };
 }
 
-/** The parts of the page outside the view: menu names, language button, page title. */
-function renderShell(active) {
+const TITLES = {
+  home: ['PSC Police Study', 'PSC പോലീസ് പഠനം'], study: ['Study path', 'പഠനവഴി'], practice: ['Practice', 'പരിശീലനം'],
+  news: ['News', 'വാർത്ത'], fitness: ['Fitness', 'കായികക്ഷമത'], more: ['More', 'കൂടുതൽ'],
+  section: ['Section', 'ഭാഗം'], lesson: ['Lesson', 'പാഠം'], test: ['Section test', 'ഭാഗ പരീക്ഷ'], topic: ['Previous questions', 'മുൻ ചോദ്യങ്ങൾ'],
+  daily: ['Daily practice', 'ദിവസ പരിശീലനം'], revision: ['Revision', 'റിവിഷൻ'], drill: ['Drill', 'പരിശീലനം'], mock: ['Mock test', 'മോക്ക് ടെസ്റ്റ്'],
+  papers: ['Previous question papers', 'മുൻ ചോദ്യപേപ്പറുകൾ'], paper: ['Paper practice', 'പേപ്പർ പരിശീലനം'], exam: ['Exam', 'പരീക്ഷ'],
+  current: ['Current affairs', 'ആനുകാലികം'], 'current-quiz': ['Quiz', 'ക്വിസ്'], notifications: ['Notifications', 'വിജ്ഞാപനങ്ങൾ'],
+  guide: ['Exam guide', 'പരീക്ഷാ വഴികാട്ടി'], settings: ['Settings', 'സെറ്റിങ്സ്'],
+};
+const TABS = ['home', 'study', 'practice', 'news', 'fitness', 'more'];
+// Reading and answering screens hide the tab bar, as phone apps do.
+const FOCUS = ['lesson', 'test', 'topic', 'daily', 'revision', 'drill', 'mock', 'paper', 'exam', 'current-quiz'];
+let lastTab = '#/';
+
+/** Where the back button leads from a screen. */
+function parentOf(name, [id]) {
+  if (name === 'section') return '#/study';
+  if (['lesson', 'test', 'topic'].includes(name)) return `#/section/${id}`;
+  if (['daily', 'revision', 'drill', 'mock'].includes(name)) return '#/practice';
+  if (['paper', 'exam'].includes(name)) return '#/papers';
+  if (name === 'current-quiz') return '#/current';
+  if (['papers', 'current', 'notifications'].includes(name)) return lastTab;
+  return '#/more';
+}
+
+/** The parts of the app outside the view: top bar, tab bar, page title. */
+function renderShell(name) {
+  const title = t(...TITLES[name]);
+  const back = document.getElementById('back');
   document.documentElement.lang = getLang();
   document.title = t('Kerala PSC Police Study', 'കേരള PSC പോലീസ് പഠനം');
+  document.getElementById('app').classList.toggle('focus', FOCUS.includes(name));
+  document.getElementById('bar-title').textContent = title;
+  back.hidden = TABS.includes(name);
+  back.setAttribute('aria-label', t('Back', 'തിരികെ'));
+  // Do not show the same heading twice.
+  const heading = view.querySelector('header h1');
+  if (heading?.textContent.trim() === title) heading.classList.add('sr-only');
   for (const a of document.querySelectorAll('nav a')) {
-    a.classList.toggle('active', a.dataset.nav === active);
+    a.classList.toggle('active', a.dataset.nav === (NAV[name] ?? name));
     a.querySelector('b').textContent = t(a.dataset.en, a.dataset.ml);
   }
   document.getElementById('lang').textContent = t('മലയാളം', 'English');
@@ -666,8 +734,24 @@ function renderShell(active) {
 
 function render() {
   const { name, args } = route();
+  if (TABS.includes(name)) lastTab = name === 'home' ? '#/' : `#/${name}`;
   view.innerHTML = ROUTES[name](...args);
-  renderShell(NAV[name] ?? name);
+  renderShell(name);
+}
+
+/* In-app history, so that back returns to the same place in a list. Entries are numbered,
+   which tells a real "back" apart from following a link to an earlier screen. */
+let depth = history.state?.depth ?? 0;
+history.replaceState({ depth }, '');
+const trail = [];
+trail[depth] = location.hash || '#/';
+const scrolls = new Map();
+let replacing = false;
+
+/** Move on without leaving the current screen behind in history. */
+function replaceWith(hash) {
+  replacing = true;
+  location.replace(hash);
 }
 
 function setLanguage(value) {
@@ -691,18 +775,24 @@ function startTimed(key, title, items, paper) {
   s.onFinish = r => state.mocks.push({ date: store.today(), score: r.score, total: items.length, correct: r.correct, wrong: r.wrong, ...(paper ? { paper } : {}) });
   s.after = () => button('retry', t('Done', 'കഴിഞ്ഞു'), 'btn', `data-key="${key}"`);
   render();
-  window.scrollTo(0, 0);
+  view.scrollTop = 0;
 }
 
 const ACTIONS = {
   lang: () => setLanguage(getLang() === 'ml' ? 'en' : 'ml'),
+  back: () => {
+    const { name, args } = route();
+    const target = parentOf(name, args);
+    if (trail[depth - 1] === target) history.back();
+    else location.hash = target;
+  },
   'mark-read': el => {
     const section = sectionById(el.dataset.id);
     const lesson = Number(el.dataset.lesson);
     store.markRead(state, section, lesson);
     store.dayRecord(state).lesson = true;
     save();
-    location.hash = lesson + 1 < section.lessons.length ? `#/lesson/${section.id}/${lesson + 1}` : `#/test/${section.id}`;
+    replaceWith(lesson + 1 < section.lessons.length ? `#/lesson/${section.id}/${lesson + 1}` : `#/test/${section.id}`);
   },
   answer: el => {
     const s = sessions.get(el.dataset.key);
@@ -716,6 +806,7 @@ const ACTIONS = {
     }
     s.answers[s.pos] = chosen;
     render();
+    if (s.instant) view.querySelector('.tip')?.scrollIntoView({ block: 'nearest' });
   },
   clear: el => {
     const s = sessions.get(el.dataset.key);
@@ -725,6 +816,7 @@ const ACTIONS = {
   move: el => {
     sessions.get(el.dataset.key).pos = Number(el.dataset.to);
     render();
+    view.scrollTop = 0;
   },
   submit: el => {
     const s = sessions.get(el.dataset.key);
@@ -735,7 +827,7 @@ const ACTIONS = {
   retry: el => {
     sessions.delete(el.dataset.key);
     render();
-    window.scrollTo(0, 0);
+    view.scrollTop = 0;
   },
   'start-mock': () => {
     startTimed('mock', () => t('Mock test', 'മോക്ക് ടെസ്റ്റ്'), buildMock(SECTIONS, currentQuestions, exam.PARTS, Math.random, PAPERS));
@@ -905,11 +997,28 @@ document.addEventListener('submit', event => {
   FORMS[form.dataset.form]?.(new FormData(form));
 });
 window.addEventListener('hashchange', () => {
+  const hash = location.hash || '#/';
+  scrolls.set(trail[depth], view.scrollTop);
+  const known = history.state?.depth;
+  const goingBack = known !== undefined && known < depth;
+  if (known === undefined) {
+    if (!replacing) depth += 1;
+    history.replaceState({ depth }, '');
+    trail.length = depth;
+  } else {
+    depth = known;
+  }
+  trail[depth] = hash;
+  replacing = false;
   news.saving = null;
   // Leaving a result screen ends that quiz, so opening it again starts a new one.
   for (const [key, s] of sessions) if (s.result) sessions.delete(key);
   render();
-  window.scrollTo(0, 0);
+  view.scrollTop = goingBack ? (scrolls.get(hash) ?? 0) : 0;
+  // Restart the screen-change animation.
+  view.classList.remove('enter');
+  void view.offsetWidth;
+  view.classList.add('enter');
 });
 
 const running = () => [...sessions.values()].filter(s => s.deadline && !s.result);

@@ -14,6 +14,14 @@ Then open <http://localhost:4173>. Keep the terminal window open while you study
 
 Open the app this way, not by opening an `index.html` file.
 
+## Looks and works like a phone app
+
+One screen at a time, tabs at the bottom, a back button at the top, and the main buttons of a lesson or quiz fixed at the bottom. On a computer it appears as a phone-shaped window. Chrome can also install it: use the install icon in the address bar.
+
+## Online version
+
+The app is also published on Vercel, which builds it again after every push to `main`. `vercel.json` publishes only the `public/` folder, and the two files in `api/` read the news and PSC pages there. Open the published address on a phone and add it to the home screen. Progress stays in that browser.
+
 ## Language
 
 The app opens in **Malayalam**. The button at the top right switches to English and back, even in the middle of a test. News headlines also follow the language. English grammar questions stay in English, as in the real paper.
@@ -42,6 +50,7 @@ node server.mjs --lan
 
 Open the address it prints on a phone on the same Wi-Fi. Use this only on a network you trust.
 
+- To put an icon on the home screen: on an iPhone open the address in Safari, then **Share → Add to Home Screen**; it then opens full screen. On Android use Chrome's menu, **Add to Home screen**; over this Wi-Fi address it is only a shortcut that opens in Chrome.
 - The computer must stay on with the app running.
 - The phone keeps its own progress. Move it with **Settings → Download backup** and **Restore backup**.
 - If the computer's address changes, the phone starts empty again, so keep a backup.
@@ -74,4 +83,5 @@ node --test
 | `public/js/data/pyq/` | Previous question papers and answer keys |
 | `public/js/` | App screens, progress and locking rules, quizzes, reminders |
 | `server.mjs`, `lib/feeds.mjs` | Local server, news and PSC page reading |
+| `api/`, `vercel.json` | The published version on Vercel |
 | `test/` | Tests |

@@ -12,6 +12,7 @@ const TYPES = {
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.png': 'image/png',
   '.webmanifest': 'application/manifest+json',
 };
 
@@ -24,8 +25,8 @@ async function fetchText(url) {
   return res.text();
 }
 
-const localDate = (d = new Date()) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// PSC last dates are Indian dates, wherever the server runs. The en-CA format is YYYY-MM-DD.
+export const indiaDate = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
 
 export function createServer({ fetcher = fetchText, cacheDir = path.join(ROOT, '.cache'), publicDir = path.join(ROOT, 'public') } = {}) {
   const memory = new Map();
@@ -76,7 +77,7 @@ export function createServer({ fetcher = fetchText, cacheDir = path.join(ROOT, '
       }
 
       if (url.pathname === '/api/notifications') {
-        const data = await cached('notifications', 3 * 3600000, force, () => collectNotifications(fetcher, localDate()));
+        const data = await cached('notifications', 3 * 3600000, force, () => collectNotifications(fetcher, indiaDate()));
         return json(200, data);
       }
 
